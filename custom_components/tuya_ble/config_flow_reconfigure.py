@@ -125,13 +125,16 @@ class _ReconfigureMixin:
             await flow.async_set_unique_id(entry.unique_id)
             flow._abort_if_flow_removed()  # pylint: disable=protected-access
             flow._abort_if_unique_id_mismatch()  # pylint: disable=protected-access
+            discovery: BluetoothServiceInfoBleak | None
             advertisement: TuyaBLEAdvertisementInfo | None
             if (known := _known_device(flow.hass, entry)) is not None:
                 discovery, advertisement = known
             else:
                 discovery = await flow._async_scan_device(entry.data[CONF_ADDRESS])  # pylint: disable=protected-access
-                advertisement = discovery and decode_tuya_ble_advertisement(
-                    discovery.advertisement
+                advertisement = (
+                    None
+                    if discovery is None
+                    else decode_tuya_ble_advertisement(discovery.advertisement)
                 )
             flow._abort_if_flow_removed()  # pylint: disable=protected-access
             if discovery is None:

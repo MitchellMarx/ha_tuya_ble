@@ -1,7 +1,8 @@
 # Unit reported by the cloud as jtmspro (the ms descriptor stays metadata only).
 # DP numbers, codes and ranges come from the cloud schema; the control layout
 # follows the 291Y (jc9nsr2y). No command has been physically tested yet, so
-# there are buttons and a bolt sensor, not a lock entity.
+# there are buttons and a bolt sensor, not a lock entity. The app presents the
+# unlock check in its own message before DP 71; without it the lock stays locked.
 category: jtmspro
 product_id: 99gv5nmz
 device_name: Foxgard Smart Fingerprint Door Lock
@@ -24,7 +25,7 @@ entities:
       icon: mdi:lock-open-variant-outline
       dp_type: 0
       handlers:
-        write: lock.command.press_timestamped_unlock
+        write: lock.command.press_checked_timestamped_unlock
   binary_sensor:
     - dp_id: 47
       translation_key: lock_motor_state

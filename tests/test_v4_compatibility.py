@@ -21,6 +21,7 @@ from custom_components.tuya_ble.tuya_ble import (
     async_detect_v4_profile,
     async_probe_authenticated_status,
     connection_cleanup,
+    protocol_send,
 )
 from custom_components.tuya_ble.tuya_ble.const import (
     CHARACTERISTIC_WRITE_V4,
@@ -900,3 +901,40 @@ async def test_runtime_waits_for_unconfirmed_probe_cleanup() -> None:
     ):
         await device.update()
     connect.assert_not_called()
+
+
+@pytest.mark.parametrize("answer", ["echo", "other", "none"])
+async def test_unlock_check_waits_for_the_lock_to_echo_it(
+    answer: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The lock echoes the check in an unsolicited message; anything else fails."""
+    monkeypatch.setattr(protocol_send, "UNLOCK_CHECK_TIMEOUT", 0.05)
+    message = b"\xff\xff\x00\x0112345678\x00"
+
+    class LockFirmware(ProfileFirmware):
+        def _answer(self, seq_num: int, code: int, data: bytes, flag: int) -> None:
+            if code != 0x23:
+                super()._answer(seq_num, code, data, flag)
+            elif answer != "none":
+                self._reply(code, 0, data if answer == "echo" else data[::-1], 5)
+
+    profile = ConnectionProfile.V4_20
+    device = make_device()
+    device.initialize_with_credentials(
+        replace(make_credentials(), connection_profile=profile)
+    )
+    firmware = LockFirmware(profile)
+    with patch(RUNTIME_CONNECT, return_value=firmware):
+        await device.update()
+        if answer == "echo":
+            await device.send_unlock_check(message)
+        else:
+            expected = (
+                TuyaBLEDeviceError if answer == "other" else TuyaBLEResponseTimeoutError
+            )
+            with pytest.raises(expected):
+                await device.send_unlock_check(message)
+        assert device._unlock_check_reply is None
+        await drain_responses(device)
+        await device.stop()
+    assert [entry[2] for entry in firmware.received if entry[0] == 0x23] == [message]

@@ -31,6 +31,7 @@ from .datapoints import TuyaBLEDataPoint, TuyaBLEDataPoints, TuyaBLEReport
 from .lock_check import (
     build_stored_check_unlock_command,
     build_timestamped_unlock_command,
+    build_unlock_check_message,
     decode_ble_unlock_check,
     encode_ble_unlock_check,
     is_valid_ble_unlock_check,
@@ -87,6 +88,7 @@ __all__ = [
     "async_detect_v4_profile",
     "build_stored_check_unlock_command",
     "build_timestamped_unlock_command",
+    "build_unlock_check_message",
     "decode_ble_unlock_check",
     "encode_ble_unlock_check",
     "is_valid_ble_unlock_check",

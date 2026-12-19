@@ -112,6 +112,16 @@ def is_valid_ble_unlock_check(value: object) -> bool:
     return True
 
 
+def build_unlock_check_message(ble_unlock_check: str) -> bytes:
+    """Build the message that presents the check before a DP 71 unlock.
+
+    Seen in an app capture of the Foxgard 99gv5nmz, which acknowledges a DP 71
+    command but stays locked without it.
+    """
+    check = decode_ble_unlock_check(ble_unlock_check)
+    return b"\xff\xff" + check[_MEMBER_ID] + check[_CHECK_CODE] + b"\x00"
+
+
 def build_timestamped_unlock_command(ble_unlock_check: str, timestamp: int) -> bytes:
     """Build the DP 71 unlock command for *timestamp* (unix seconds)."""
     if not 0 <= timestamp <= _MAX_TIMESTAMP:

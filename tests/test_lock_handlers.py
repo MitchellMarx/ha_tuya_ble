@@ -34,6 +34,7 @@ from custom_components.tuya_ble.devices import (
     get_product_info_by_ids,
 )
 from custom_components.tuya_ble.tuya_ble import TuyaBLEDataPointType
+from custom_components.tuya_ble.tuya_ble.exceptions import TuyaBLEDeviceError
 from custom_components.tuya_ble.tuya_ble.manager import TuyaBLEDeviceCredentials
 from tests.conftest import EntityDevice, FakeBLEManager, add_dp, make_status_device
 
@@ -135,6 +136,18 @@ entities:
       translation_key: bluetooth_unlock
       handlers:
         write: lock.command.press_timestamped_unlock
+""",
+    # Door lock that ignores DP 71 until the check was presented.
+    "jtmspro_testcheck.yaml": """
+category: jtmspro
+product_id: testcheck
+sensitive_dp_ids: [71]
+entities:
+  button:
+    - dp_id: 71
+      translation_key: bluetooth_unlock
+      handlers:
+        write: lock.command.press_checked_timestamped_unlock
 """,
     # Cabinet lock: DP 60/61 install and replay a one-time passwordless key.
     # There is no bolt report, so the lock state stays unknown (#220).
@@ -421,6 +434,42 @@ async def test_timestamped_button(
     await entity.async_press()
     assert device.sent == [[71]]
     assert _value(device, 71) == _command(b"\x00\x03", b"87654321")
+
+
+@pytest.mark.usefixtures("registry")
+async def test_checked_button_presents_the_check_first(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """DP 71 is only written after the lock confirmed the check."""
+    freezer.move_to(NOW)
+    entity, device = _button(hass, "testcheck", MEMBER3_CHECK)
+
+    async def confirm(data: bytes) -> None:
+        assert data == b"\xff\xff\x00\x0387654321\x00"
+        assert not device.sent
+
+    with patch.object(device, "send_unlock_check", side_effect=confirm) as check:
+        await entity.async_press()
+    check.assert_awaited_once()
+    assert device.sent == [[71]]
+    assert _value(device, 71) == _command(b"\x00\x03", b"87654321")
+
+
+@pytest.mark.usefixtures("registry")
+async def test_checked_button_stops_when_the_check_fails(hass: HomeAssistant) -> None:
+    """No unlock is sent without a confirmed or a stored check."""
+    entity, device = _button(hass, "testcheck", MEMBER1_CHECK)
+    with (
+        patch.object(device, "send_unlock_check", side_effect=TuyaBLEDeviceError(1)),
+        pytest.raises((TuyaBLEDeviceError, HomeAssistantError)),
+    ):
+        await entity.async_press()
+    assert not device.sent
+    entity, device = _button(hass, "testcheck")
+    with pytest.raises(HomeAssistantError) as err:
+        await entity.async_press()
+    assert err.value.translation_key == "ble_unlock_check_missing"
+    assert not device.sent
 
 
 @pytest.mark.usefixtures("registry")

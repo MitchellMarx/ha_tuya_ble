@@ -318,6 +318,10 @@ class TuyaBLEProtocolParseMixin(TuyaBLEProtocolSendMixin):
                 result = self._handle_device_status_response(data)
             case TuyaBLECode.FUN_SENDER_DPS_V4:
                 result = self._handle_v4_write_response(data)
+            case TuyaBLECode.FUN_SENDER_UNLOCK_CHECK:
+                reply = self._unlock_check_reply
+                if reply is not None and not reply.done():
+                    reply.set_result(bytes(data))
             case TuyaBLECode.FUN_RECEIVE_TIME1_REQ:
                 self._handle_time1_request(seq_num)
             case TuyaBLECode.FUN_RECEIVE_TIME2_REQ:

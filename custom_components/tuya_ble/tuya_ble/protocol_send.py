@@ -25,6 +25,7 @@ from .const import (
     SECURITY_FLAG_V2_LOGIN,
     SECURITY_FLAG_V2_SESSION,
     SUPPORTED_PROTOCOL_VERSIONS,
+    UNLOCK_CHECK_TIMEOUT,
     V4_VALUE_WIDTHS,
     ConnectionProfile,
     TuyaBLECode,
@@ -82,6 +83,7 @@ class TuyaBLEProtocolSendMixin:
     _input_expected_responses: dict[int, asyncio.Future[int]]
     _input_expected_codes: dict[int, TuyaBLECode]
     _v4_write_headers: dict[int, bytes]
+    _unlock_check_reply: asyncio.Future[bytes] | None
     _seq_num_lock: asyncio.Lock
     _current_seq_num: int
     _operation_lock: asyncio.Lock
@@ -98,6 +100,7 @@ class TuyaBLEProtocolSendMixin:
         self._input_expected_responses = {}
         self._input_expected_codes = {}
         self._v4_write_headers = {}
+        self._unlock_check_reply = None
 
     @property
     def address(self) -> str:
@@ -469,6 +472,28 @@ class TuyaBLEProtocolSendMixin:
                 await self._refresh_after_write(client)
         finally:
             self._note_activity()
+
+    async def send_unlock_check(self, data: bytes) -> None:
+        """Present a lock's unlock check and wait for the lock to echo it.
+
+        The lock answers with a message of its own, not a response to this one,
+        so it cannot use the sequence-number matching.
+        """
+        reply: asyncio.Future[bytes] = asyncio.get_running_loop().create_future()
+        self._unlock_check_reply = reply
+        try:
+            await self._send_packet(TuyaBLECode.FUN_SENDER_UNLOCK_CHECK, data, False)
+            try:
+                echoed = await asyncio.wait_for(reply, UNLOCK_CHECK_TIMEOUT)
+            except TimeoutError:
+                raise TuyaBLEResponseTimeoutError(
+                    TuyaBLECode.FUN_SENDER_UNLOCK_CHECK.name
+                ) from None
+            if echoed != data:
+                raise TuyaBLEDeviceError(1)
+        finally:
+            if self._unlock_check_reply is reply:
+                self._unlock_check_reply = None
 
     async def _refresh_after_write(self, client: Any) -> None:
         """Read the accepted value on the same link without replaying the write."""

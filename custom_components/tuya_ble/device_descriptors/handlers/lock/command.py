@@ -22,6 +22,7 @@ from ....tuya_ble import (
     TuyaBLEDataPointType,
     build_stored_check_unlock_command,
     build_timestamped_unlock_command,
+    build_unlock_check_message,
 )
 from .. import requires_dp_ids
 
@@ -630,5 +631,26 @@ async def press_timestamped_unlock(
     For a lock with no truthful lock state, which gets a button instead of a
     lock entity (ha-tuya-ble/ha_tuya_ble#360).
     """
+    command = await _timestamped_unlock_command(button)
+    await _write(button, button.dp_id, TuyaBLEDataPointType.DT_RAW, command)
+
+
+async def press_checked_timestamped_unlock(
+    button: TuyaBLEButton, _product: TuyaBLEProductInfo
+) -> None:
+    """Present the unlock check first, then send the timestamped command.
+
+    For locks that acknowledge the DP 71 command but ignore it unless the same
+    connection presented the check, as the app does. Nothing is unlocked when
+    the lock does not confirm the check.
+    """
+    # Validates the stored check before anything is sent.
+    await _timestamped_unlock_command(button)
+    device = button.device
+    credentials = await device.device_manager.get_device_credentials(device.address)
+    assert credentials is not None and credentials.ble_unlock_check is not None
+    await device.send_unlock_check(
+        build_unlock_check_message(credentials.ble_unlock_check)
+    )
     command = await _timestamped_unlock_command(button)
     await _write(button, button.dp_id, TuyaBLEDataPointType.DT_RAW, command)

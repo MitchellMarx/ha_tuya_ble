@@ -42,6 +42,7 @@ def test_protocol_constants() -> None:
         (TuyaBLECode.FUN_SENDER_OTA_OFFSET, 0x000E),
         (TuyaBLECode.FUN_SENDER_OTA_UPGRADE, 0x000F),
         (TuyaBLECode.FUN_SENDER_OTA_OVER, 0x0010),
+        (TuyaBLECode.FUN_SENDER_UNLOCK_CHECK, 0x0023),
         (TuyaBLECode.FUN_SENDER_DPS_V4, 0x0027),
         (TuyaBLECode.FUN_RECEIVE_DP, 0x8001),
         (TuyaBLECode.FUN_RECEIVE_TIME_DP, 0x8003),
