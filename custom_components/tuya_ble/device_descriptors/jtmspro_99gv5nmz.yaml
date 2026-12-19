@@ -1,0 +1,68 @@
+# Unit reported by the cloud as jtmspro (the ms descriptor stays metadata only).
+# DP numbers, codes and ranges come from the cloud schema; the control layout
+# follows the 291Y (jc9nsr2y). No command has been physically tested yet, so
+# there are buttons and a bolt sensor, not a lock entity.
+category: jtmspro
+product_id: 99gv5nmz
+device_name: Foxgard Smart Fingerprint Door Lock
+model_name: 99gv5nmz
+manufacturer: Foxgard
+sensitive_dp_ids: [1, 2, 3, 54, 61, 64, 70, 71, 72, 73, 74]
+entities:
+  button:
+    - dp_id: 46
+      name: Lock Now
+      icon: mdi:lock
+      press_value: true
+      force_add: true
+    - dp_id: 71
+      translation_key: bluetooth_unlock
+      icon: mdi:lock-open-variant-outline
+      dp_type: 0
+      handlers:
+        write: lock.command.press_timestamped_unlock
+  binary_sensor:
+    - dp_id: 47
+      translation_key: lock_motor_state
+      device_class: lock
+      force_add: true
+  switch:
+    - dp_id: 33
+      translation_key: automatic_lock
+      icon: mdi:lock-clock
+      entity_category: config
+      dp_type: 1
+  select:
+    - dp_id: 31
+      translation_key: beep_volume
+      icon: mdi:volume-high
+      options: [mute, low, normal, high]
+      entity_category: config
+      dp_type: 4
+  sensor:
+    - dp_id: 8
+      translation_key: battery
+      device_class: battery
+      unit: "%"
+      state_class: measurement
+      entity_category: diagnostic
+    - dp_id: 12
+      translation_key: unlock_fingerprint
+      icon: mdi:fingerprint
+      suggested_display_precision: 0
+      entity_category: diagnostic
+    - dp_id: 13
+      translation_key: unlock_password
+      icon: mdi:numeric-0-box-multiple-outline
+      suggested_display_precision: 0
+      entity_category: diagnostic
+    - dp_id: 15
+      translation_key: unlock_card
+      icon: mdi:nfc-variant
+      suggested_display_precision: 0
+      entity_category: diagnostic
+    - dp_id: 19
+      translation_key: unlock_ble
+      icon: mdi:bluetooth
+      suggested_display_precision: 0
+      entity_category: diagnostic
