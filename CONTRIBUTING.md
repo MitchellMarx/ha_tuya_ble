@@ -53,6 +53,7 @@ model_name: 16wgjvck
 | `manufacturer`     | No       | Brand shown on the device in Home Assistant                                                                                  |
 | `sensitive_dp_ids` | No       | Data points whose values carry credentials (e.g. a lock's DP 71 unlock command): never logged, and withheld from diagnostics |
 | `status_handshake` | No       | Use [encrypted status verification](docs/PROTOCOL_4.md#status-handshake) for a tested FD50 4.8 product (default false)       |
+| `quiet_status`     | No       | Accept a verified login when the product acknowledges status without sending a report (default false)                        |
 | `app_local_key`    | No       | Offer the mobile-app login when the product never answers with the QR login's local key (default false)                      |
 
 #### Entity fields (common)

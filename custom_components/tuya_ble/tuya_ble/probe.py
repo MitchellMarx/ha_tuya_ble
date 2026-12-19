@@ -46,6 +46,12 @@ from .security import is_valid_sec_key, security_modes
 
 _LOGGER = logging.getLogger(__name__)
 PROBE_TIMEOUT = 12
+# How long a product marked quiet_status may still send a report.
+QUIET_STATUS_WAIT = 3
+_TIME_REQUESTS = frozenset({
+    TuyaBLECode.FUN_RECEIVE_TIME1_REQ,
+    TuyaBLECode.FUN_RECEIVE_TIME2_REQ,
+})
 PROBE_CLEANUP_TIMEOUT = 5
 # Bounded classic handshake variants, most likely first: the protocol's own
 # marker, then the Tuya app's marker-0x20 frame with and without its two-byte
@@ -491,7 +497,14 @@ class _ProbeDevice(TuyaBLEDevice):
     async def _send_response(
         self, code: TuyaBLECode, data: bytes, response_to: int
     ) -> None:
-        """The probe does not emit time/DP acknowledgements or other packets."""
+        """Answer only the time request of a product marked quiet_status."""
+        if self._quiet_status and code in _TIME_REQUESTS:
+            await super()._send_response(code, data, response_to)
+
+    @property
+    def _quiet_status(self) -> bool:
+        """Return whether the product may acknowledge STATUS without a report."""
+        return self._device_info is not None and self._device_info.quiet_status
 
     def _schedule_reconnect(self) -> None:
         """Do not reconnect outside the bounded probe."""
@@ -581,12 +594,12 @@ class _ProbeDevice(TuyaBLEDevice):
     async def _send_packet_while_connected(
         self, code: TuyaBLECode, data: bytes, response_to: int, wait_for_response: bool
     ) -> bool:
-        """Refuse every command except device-info, pair and status."""
+        """Refuse every command except device-info, pair, status and the time."""
         if code not in {
             TuyaBLECode.FUN_SENDER_DEVICE_INFO,
             TuyaBLECode.FUN_SENDER_PAIR,
             TuyaBLECode.FUN_SENDER_DEVICE_STATUS,
-        }:
+        } and not (self._quiet_status and code in _TIME_REQUESTS):
             raise TuyaBLEDeviceError(0)
         return await super()._send_packet_while_connected(
             code, data, response_to, wait_for_response
@@ -641,6 +654,16 @@ class _ProbeDevice(TuyaBLEDevice):
         if wait and not self.status_accepted:
             return ProbeOutcome.INCONCLUSIVE
         self.stage = ProbeStage.DATAPOINTS
+        if self._quiet_status:
+            # The encrypted device-info, pair and status replies already prove
+            # the key. This product only reports when something happens.
+            await asyncio.wait((received,), timeout=QUIET_STATUS_WAIT)
+            if (
+                not received.done()
+                and self.status_accepted
+                and not self.connection_lost
+            ):
+                return ProbeOutcome.MATCHED
         await received
         if self.status_refused:
             return ProbeOutcome.INCONCLUSIVE

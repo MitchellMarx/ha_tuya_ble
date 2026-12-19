@@ -142,6 +142,8 @@ class DeviceEntities:
     category_defaults: dict[str, list[EntityDescriptor]] = field(default_factory=dict)
     sensitive_dp_ids: frozenset[int] = frozenset()
     status_handshake: bool = False
+    # The product acknowledges a status request without reporting any values.
+    quiet_status: bool = False
     # The QR login returns a local key this product does not accept; the app's
     # own device record has the working one.
     app_local_key: bool = False
@@ -680,6 +682,7 @@ class DeviceRegistry:
             category_defaults=self._category_defaults.get(category, {}),
             sensitive_dp_ids=frozenset(data.get("sensitive_dp_ids") or ()),
             status_handshake=data.get("status_handshake", False),
+            quiet_status=data.get("quiet_status", False),
             app_local_key=data.get("app_local_key", False),
         )
         self._products[(category, product_id)] = device_entities
@@ -716,7 +719,7 @@ def _validate_descriptor(data: dict[str, Any]) -> None:
         raise DeviceRegistryError(
             f"Device descriptor for {data.get('product_id')!r} missing 'category'"
         )
-    for flag in ("status_handshake", "app_local_key"):
+    for flag in ("status_handshake", "quiet_status", "app_local_key"):
         if not isinstance(data.get(flag, False), bool):
             raise DeviceRegistryError(
                 f"Device descriptor for {data.get('product_id')!r} "
@@ -779,9 +782,10 @@ def with_descriptor_handshake(
     """Apply the product's handshake policy without mutating cached credentials."""
     product = get_registry().get(credentials.category, credentials.product_id)
     enabled = product is not None and product.status_handshake
-    if enabled == credentials.status_handshake:
+    quiet = product is not None and product.quiet_status
+    if (enabled, quiet) == (credentials.status_handshake, credentials.quiet_status):
         return credentials
-    return replace(credentials, status_handshake=enabled)
+    return replace(credentials, status_handshake=enabled, quiet_status=quiet)
 
 
 async def async_setup_registry(hass: HomeAssistant) -> DeviceRegistry:

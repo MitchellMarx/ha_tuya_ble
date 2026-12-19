@@ -44,6 +44,7 @@ class TuyaBLEDeviceCredentials:
     protocol_version: int | None = None
     # Loaded from the product descriptor for setup and each runtime session.
     status_handshake: bool = False
+    quiet_status: bool = False
 
     @property
     def login_sec_key(self) -> str | None:

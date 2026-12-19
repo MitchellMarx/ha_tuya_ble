@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 import logging
 from typing import Any, cast
 from unittest.mock import AsyncMock, patch
@@ -569,6 +570,68 @@ async def test_dps_coded_status_ack(
         )
         == expected
     )
+
+
+@pytest.mark.parametrize(
+    ("quiet", "status", "expected"),
+    [
+        (True, b"\x00", ProbeOutcome.MATCHED),
+        (True, b"\x01", ProbeOutcome.INCONCLUSIVE),
+        (True, None, ProbeOutcome.RETRYABLE),
+        (False, b"\x00", ProbeOutcome.RETRYABLE),
+    ],
+)
+async def test_quiet_status_product_needs_no_report(
+    monkeypatch: pytest.MonkeyPatch,
+    quiet: bool,
+    status: bytes | None,
+    expected: ProbeOutcome,
+) -> None:
+    """Only a marked product matches on an accepted status without a report."""
+    ble, adv = _input()
+    client = FakeBleakClient()
+    codes: list[TuyaBLECode] = []
+
+    async def connect(device: _ProbeDevice) -> Any:
+        return client
+
+    async def send(
+        device: _ProbeDevice,
+        code: TuyaBLECode,
+        data: bytes,
+        response_to: int,
+        wait: bool,
+    ) -> bool:
+        codes.append(code)
+        if code == TuyaBLECode.FUN_SENDER_DEVICE_INFO:
+            reply = bytearray(46)
+            reply[5] = 1
+            reply[2] = 4
+            device._handle_device_info_response(bytes(reply))
+        elif code == TuyaBLECode.FUN_SENDER_PAIR:
+            device._handle_pair_response(b"\x02")
+        elif code == TuyaBLECode.FUN_SENDER_DEVICE_STATUS:
+            device._handle_time1_request(3)
+            if status is not None:
+                device._handle_device_status_response(status)
+        return True
+
+    monkeypatch.setattr(_ProbeDevice, "_try_establish_connection", connect)
+    monkeypatch.setattr(base_module.TuyaBLEDevice, "_send_packet_while_connected", send)
+    monkeypatch.setattr(probe_module, "QUIET_STATUS_WAIT", 0.02)
+    monkeypatch.setattr(probe_module, "PROBE_TIMEOUT", 0.2)
+    assert (
+        await async_probe_authenticated_status(
+            ble,
+            adv,
+            replace(make_credentials(), quiet_status=quiet),
+            "1234567890abcdef",
+            frozenset({1}),
+        )
+        == expected
+    )
+    assert (TuyaBLECode.FUN_RECEIVE_TIME1_REQ in codes) is quiet
+    assert TuyaBLECode.FUN_SENDER_DPS not in codes
 
 
 async def test_uncorrelated_dps_is_not_a_status_ack() -> None:
