@@ -19,6 +19,7 @@ from tuya_mobile import TuyaPasswordClient
 
 from .config_flow_manual import validate_key_pair
 from .const import CONF_LOCAL_KEY, CONF_SEC_KEY
+from .device_registry import needs_app_local_key
 from .mobile_snapshot import capture_mobile_snapshot
 from .tuya_ble import TuyaBLEDeviceCredentials
 
@@ -242,7 +243,7 @@ def _key_pair(
     })
     if errors or pair is None:
         return None, "mobile_invalid_keys"
-    if pair[1] is None:
+    if pair[1] is None and not needs_app_local_key(credentials):
         return None, "mobile_missing_key"
     candidate = copy.copy(credentials)
     candidate.local_key, candidate.sec_key = pair

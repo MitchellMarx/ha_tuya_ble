@@ -193,6 +193,15 @@ async def test_missing_or_invalid_keys_preserve_diagnostics(
     assert result.snapshot is not None
 
 
+async def test_app_local_key_product_needs_no_sec_key(hass: HomeAssistant) -> None:
+    """A classic-login product takes the app's local key on its own."""
+    original = make_credentials(category="jtmspro", product_id="99gv5nmz")
+    result, _, _ = await fetch(hass, original, record(original, secKey=None))
+    assert not result.error
+    assert result.credentials.local_key == LOCAL
+    assert result.credentials.sec_key is None
+
+
 async def test_snake_case_keys(hass: HomeAssistant) -> None:
     """The adapter accepts either verified API field naming convention."""
     original = make_credentials()

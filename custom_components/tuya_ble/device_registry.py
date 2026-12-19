@@ -142,6 +142,9 @@ class DeviceEntities:
     category_defaults: dict[str, list[EntityDescriptor]] = field(default_factory=dict)
     sensitive_dp_ids: frozenset[int] = frozenset()
     status_handshake: bool = False
+    # The QR login returns a local key this product does not accept; the app's
+    # own device record has the working one.
+    app_local_key: bool = False
 
     def get(self, platform: str) -> list[EntityDescriptor]:
         """Return descriptors for a platform, falling back to category defaults."""
@@ -677,6 +680,7 @@ class DeviceRegistry:
             category_defaults=self._category_defaults.get(category, {}),
             sensitive_dp_ids=frozenset(data.get("sensitive_dp_ids") or ()),
             status_handshake=data.get("status_handshake", False),
+            app_local_key=data.get("app_local_key", False),
         )
         self._products[(category, product_id)] = device_entities
 
@@ -712,11 +716,12 @@ def _validate_descriptor(data: dict[str, Any]) -> None:
         raise DeviceRegistryError(
             f"Device descriptor for {data.get('product_id')!r} missing 'category'"
         )
-    if not isinstance(data.get("status_handshake", False), bool):
-        raise DeviceRegistryError(
-            f"Device descriptor for {data.get('product_id')!r} "
-            "'status_handshake' must be a boolean"
-        )
+    for flag in ("status_handshake", "app_local_key"):
+        if not isinstance(data.get(flag, False), bool):
+            raise DeviceRegistryError(
+                f"Device descriptor for {data.get('product_id')!r} "
+                f"'{flag}' must be a boolean"
+            )
     sensitive_dp_ids = data.get("sensitive_dp_ids")
     if sensitive_dp_ids is not None and (
         not isinstance(sensitive_dp_ids, list)
@@ -760,6 +765,12 @@ def _parse_yaml(path: Path) -> dict[str, Any]:
 def get_registry() -> DeviceRegistry:
     """Return the lazily-loaded, cached device registry."""
     return DeviceRegistry.load()
+
+
+def needs_app_local_key(credentials: TuyaBLEDeviceCredentials) -> bool:
+    """Return whether the product only accepts the mobile app's local key."""
+    product = get_registry().get(credentials.category, credentials.product_id)
+    return product is not None and product.app_local_key
 
 
 def with_descriptor_handshake(

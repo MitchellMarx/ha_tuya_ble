@@ -25,7 +25,7 @@ from .const import (
     CONF_SEC_KEY,
     CONF_UUID,
 )
-from .device_registry import get_registry
+from .device_registry import get_registry, needs_app_local_key
 from .mobile_cloud import (
     REGIONS,
     MobileLogin,
@@ -80,8 +80,14 @@ def needs_mobile_login(
     Besides FD50 devices advertising Security V2 without a cloud sec_key, a
     classic product whose descriptor forces the SecKey login (#257) also
     qualifies: its advertisement cannot announce Security V2, and the mobile
-    API returns the matching local_key/sec_key pair the login needs.
+    API returns the matching local_key/sec_key pair the login needs. A product
+    whose descriptor sets ``app_local_key`` qualifies when it never answers.
     """
+    if needs_app_local_key(credentials) and error in (
+        "v4_failed_credentials",
+        "v4_failed_no_reply",
+    ):
+        return True
     if (
         advertisement.protocol_version == 4
         and advertisement.security_v2

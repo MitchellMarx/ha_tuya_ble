@@ -7,6 +7,8 @@ product_id: 99gv5nmz
 device_name: Foxgard Smart Fingerprint Door Lock
 model_name: 99gv5nmz
 manufacturer: Foxgard
+# A phone capture shows the classic login with a key other than the QR login's.
+app_local_key: true
 sensitive_dp_ids: [1, 2, 3, 54, 61, 64, 70, 71, 72, 73, 74]
 entities:
   button:

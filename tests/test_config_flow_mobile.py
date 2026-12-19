@@ -255,6 +255,22 @@ def test_fallback_only_when_needed(
 @pytest.mark.parametrize(
     ("error", "expected"),
     [
+        ("v4_failed_missing_key", False),
+        ("v4_failed_credentials", True),
+        ("v4_failed_no_reply", True),
+        ("v4_failed_connect", False),
+    ],
+)
+def test_app_local_key_product_offers_mobile_login(error: str, expected: bool) -> None:
+    """A product needing the app's local key offers the login on no reply."""
+    advert = SimpleNamespace(protocol_version=4, security_v2=False)
+    creds = make_credentials(category="jtmspro", product_id="99gv5nmz")
+    assert needs_mobile_login(cast(Any, advert), creds, error) is expected
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
         ("v4_failed_missing_key", True),
         ("v4_failed_credentials", True),
         ("v4_failed_no_reply", True),
