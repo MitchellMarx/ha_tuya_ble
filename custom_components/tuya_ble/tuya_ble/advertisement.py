@@ -188,6 +188,23 @@ def decode_fd50_identity_record(
     )
 
 
+def decode_known_device_record(
+    advertisement_data: AdvertisementData,
+) -> TuyaBLEAdvertisementInfo | TuyaBLEIdentityRecord | None:
+    """Decode a device whose identity is already known from stored credentials.
+
+    Prefers the full identity. When no scan response has been received, the
+    FD50 record alone is enough to choose the handshake; the authenticated
+    read then proves which device answered.
+    """
+    info = decode_tuya_ble_advertisement(advertisement_data)
+    if info is not None or (advertisement_data.manufacturer_data or {}).get(
+        MANUFACTURER_DATA_ID
+    ):
+        return info
+    return decode_fd50_identity_record(advertisement_data)
+
+
 @dataclass(frozen=True)
 class TuyaBLEClassicRecord:
     """Header fields of a well-formed classic record, without its identity."""

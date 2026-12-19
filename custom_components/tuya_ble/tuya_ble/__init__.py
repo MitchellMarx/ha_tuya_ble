@@ -11,6 +11,7 @@ from .advertisement import (
     TuyaBLEIdentityRecord,
     decode_classic_record,
     decode_fd50_identity_record,
+    decode_known_device_record,
     decode_tuya_ble_advertisement,
 )
 from .base import TuyaBLEDevice, TuyaBLEDeviceFunction
@@ -75,6 +76,7 @@ __all__ = [
     "TuyaBLEDeviceFunction",
     "decode_classic_record",
     "decode_fd50_identity_record",
+    "decode_known_device_record",
     "decode_tuya_ble_advertisement",
     "is_valid_sec_key",
     "security_modes",

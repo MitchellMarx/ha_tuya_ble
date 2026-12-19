@@ -4,18 +4,57 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, cast
 
-from homeassistant.config_entries import SOURCE_RECONFIGURE, ConfigFlowResult
+from homeassistant.components import bluetooth
+from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
+from homeassistant.config_entries import (
+    SOURCE_RECONFIGURE,
+    ConfigEntry,
+    ConfigFlowResult,
+)
 from homeassistant.const import CONF_ADDRESS
+from homeassistant.core import HomeAssistant
 import probatio
 
 from . import _build_credentials_from_entry
 from .cloud_drift import async_check_drift_after_login
 from .config_flow_state import _consume_probe_result
-from .const import CONF_LOCAL_KEY, CONF_SEC_KEY
-from .tuya_ble import decode_tuya_ble_advertisement
+from .const import CONF_LOCAL_KEY, CONF_SEC_KEY, CONF_UUID
+from .tuya_ble import (
+    TuyaBLEAdvertisementInfo,
+    TuyaBLEIdentityRecord,
+    decode_known_device_record,
+    decode_tuya_ble_advertisement,
+)
 
 if TYPE_CHECKING:
     from .config_flow import TuyaBLEConfigFlow
+
+
+def _known_device(
+    hass: HomeAssistant, entry: ConfigEntry
+) -> tuple[BluetoothServiceInfoBleak, TuyaBLEAdvertisementInfo] | None:
+    """Return a configured FD50 device seen without its scan response.
+
+    The encrypted identity only arrives in the scan response, which a weak
+    signal often loses. The entry already holds that identity.
+    """
+    discovery = bluetooth.async_last_service_info(
+        hass, entry.data[CONF_ADDRESS], connectable=True
+    )
+    if discovery is None:
+        return None
+    record = decode_known_device_record(discovery.advertisement)
+    if not isinstance(record, TuyaBLEIdentityRecord):
+        return None
+    return discovery, TuyaBLEAdvertisementInfo(
+        product_id=None,
+        uuid=entry.data[CONF_UUID],
+        is_bound=record.is_bound,
+        protocol_version=record.protocol_version,
+        security_v2=record.security_v2,
+        security_v2_enabled=record.security_v2_enabled,
+        shared=record.shared,
+    )
 
 
 class _ReconfigureMixin:
@@ -86,13 +125,18 @@ class _ReconfigureMixin:
             await flow.async_set_unique_id(entry.unique_id)
             flow._abort_if_flow_removed()  # pylint: disable=protected-access
             flow._abort_if_unique_id_mismatch()  # pylint: disable=protected-access
-            discovery = await flow._async_scan_device(entry.data[CONF_ADDRESS])  # pylint: disable=protected-access
+            advertisement: TuyaBLEAdvertisementInfo | None
+            if (known := _known_device(flow.hass, entry)) is not None:
+                discovery, advertisement = known
+            else:
+                discovery = await flow._async_scan_device(entry.data[CONF_ADDRESS])  # pylint: disable=protected-access
+                advertisement = discovery and decode_tuya_ble_advertisement(
+                    discovery.advertisement
+                )
             flow._abort_if_flow_removed()  # pylint: disable=protected-access
             if discovery is None:
                 errors["base"] = "bluetooth_scan_failed"
-            elif (
-                advertisement := decode_tuya_ble_advertisement(discovery.advertisement)
-            ) is None:
+            elif advertisement is None:
                 errors["base"] = "identity_not_decoded"
             elif advertisement.protocol_version != 4:
                 return flow.async_abort(reason="unsupported_device")

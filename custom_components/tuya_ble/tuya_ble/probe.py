@@ -28,6 +28,7 @@ from .advertisement import (
     TuyaBLEClassicRecord,
     decode_classic_record,
     decode_fd50_identity_record,
+    decode_known_device_record,
     decode_tuya_ble_advertisement,
 )
 from .base import TuyaBLEDevice, global_connect_lock, probe_connect_gate
@@ -835,7 +836,7 @@ def _probe_credentials(
     advertisement cannot announce Security V2, but the firmware still expects
     the flags-14/15 login (#257).
     """
-    info = decode_tuya_ble_advertisement(advertisement) or decode_classic_record(
+    info = decode_known_device_record(advertisement) or decode_classic_record(
         advertisement
     )
     if info is None or not expected_dp_ids:
@@ -1018,7 +1019,7 @@ async def async_detect_v4_credentials(
     or accept a profile without authenticated status data. When
     ``legacy_login`` is set, only the classic channel is tried.
     """
-    info = decode_tuya_ble_advertisement(advertisement)
+    info = decode_known_device_record(advertisement)
     # The bound state comes from the encrypted DEVICE_INFO reply, not the
     # advertisement: FD50 firmware may advertise as unbound while bound.
     if info is None or info.protocol_version != 4 or not expected_dp_ids:

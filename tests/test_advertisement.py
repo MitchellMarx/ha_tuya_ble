@@ -19,8 +19,10 @@ from custom_components.tuya_ble.tuya_ble import (
     decode_tuya_ble_advertisement,
 )
 from custom_components.tuya_ble.tuya_ble.advertisement import (
+    TuyaBLEAdvertisementInfo,
     TuyaBLEIdentityRecord,
     decode_fd50_identity_record,
+    decode_known_device_record,
 )
 from custom_components.tuya_ble.tuya_ble.const import TuyaBLECode
 from custom_components.tuya_ble.tuya_ble.exceptions import TuyaBLEDeviceError
@@ -570,3 +572,16 @@ def test_classic_advertisement_has_no_frame_control_flags() -> None:
 def test_frame_control_flags_need_an_identity_record(service: bytes) -> None:
     """Beacons and other versions give no flags, even with V2 bits set."""
     assert decode_fd50_identity_record(service_only(service)) is None
+
+
+def test_known_device_record_accepts_a_missing_scan_response() -> None:
+    """A configured device needs only the FD50 record to choose its handshake."""
+    full = v4_advertisement()
+    info = decode_known_device_record(full)
+    assert isinstance(info, TuyaBLEAdvertisementInfo)
+    partial = advertisement(b"\x49\x00\x00\x08abcdefgh", b"")
+    record = decode_known_device_record(partial)
+    assert isinstance(record, TuyaBLEIdentityRecord)
+    assert (record.is_bound, record.protocol_version) == (True, 4)
+    # An unreadable identity is still rejected, not treated as missing.
+    assert decode_known_device_record(v4_advertisement(flags=1)) is None
