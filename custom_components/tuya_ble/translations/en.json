@@ -1063,6 +1063,7 @@
       "unlock_check_refresh_failed": "Could not refresh the lock unlock check from the Tuya cloud. The stored check is unchanged. Try again later or log in again with the QR code in the integration options.",
       "unlock_check_device_not_found": "The existing device could not be matched in this Tuya account. The stored check is unchanged. Log in again with the QR code using the account that contains this device.",
       "unlock_check_missing": "The cloud returned no unlock check. The stored check is unchanged. Open the lock once in the Tuya or Smart Life app, then retry.",
+      "unlock_check_invalid_code": "Enter the unlock code as exactly 8 digits, and a member number from 1 to 65534.",
       "unlock_check_invalid": "The cloud returned an invalid unlock check. The stored check is unchanged. Open the lock once in the Tuya or Smart Life app, then retry.",
       "device_not_registered": "Device is not registered in Tuya cloud",
       "cloud_permission_denied": "Tuya Cloud denied the request for this account. Scan the QR code again with the Smart Life or Tuya Smart app account that owns the device, then try again.",
@@ -1087,7 +1088,20 @@
           "user": "Log in again with the QR code",
           "credentials": "Replace the device keys",
           "connection": "Connection settings",
-          "refresh_unlock_check": "Refresh the lock unlock check"
+          "refresh_unlock_check": "Refresh the lock unlock check",
+          "enter_unlock_check": "Enter the lock unlock code"
+        }
+      },
+      "enter_unlock_check": {
+        "title": "Enter the lock unlock code",
+        "description": "Save the lock's Bluetooth unlock code yourself when the Tuya cloud has none. Only locks that accept a timestamped unlock can use it. The integration reloads; the device keys and other settings are kept.",
+        "data": {
+          "check_code": "Unlock code (8 digits)",
+          "member_id": "App member number"
+        },
+        "data_description": {
+          "check_code": "The 8-digit code from the app's own unlock message.",
+          "member_id": "The lock member the code was issued to. The first member is 1."
         }
       },
       "refresh_unlock_check": {

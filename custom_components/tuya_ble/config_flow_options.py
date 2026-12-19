@@ -62,11 +62,15 @@ from .tuya_ble import (
     decode_classic_record,
     decode_fd50_identity_record,
     decode_tuya_ble_advertisement,
+    encode_ble_unlock_check,
     is_valid_ble_unlock_check,
     security_modes,
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+_CHECK_CODE_FIELD = "check_code"
+_MEMBER_ID_FIELD = "member_id"
 
 type SecurityRecord = (
     TuyaBLEAdvertisementInfo | TuyaBLEIdentityRecord | TuyaBLEClassicRecord
@@ -167,7 +171,13 @@ class TuyaBLEOptionsFlow(OptionsFlowWithConfigEntry, _QRCodeLoginMixin):
         """Offer re-auth, key replacement, connection, or lock check refresh."""
         return self.async_show_menu(
             step_id="init",
-            menu_options=["user", "credentials", "connection", "refresh_unlock_check"],
+            menu_options=[
+                "user",
+                "credentials",
+                "connection",
+                "refresh_unlock_check",
+                "enter_unlock_check",
+            ],
         )
 
     async def async_step_connection(
@@ -221,6 +231,45 @@ class TuyaBLEOptionsFlow(OptionsFlowWithConfigEntry, _QRCodeLoginMixin):
         return self.async_show_form(
             step_id="refresh_unlock_check",
             data_schema=probatio.Schema({}),
+            errors=errors,
+        )
+
+    async def async_step_enter_unlock_check(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Save a lock check typed by the user when the cloud has none.
+
+        Only the check is replaced. It is never shown again or logged.
+        """
+        entry = self.config_entry
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                check = encode_ble_unlock_check(
+                    int(user_input[_MEMBER_ID_FIELD]),
+                    user_input[_CHECK_CODE_FIELD].strip(),
+                )
+            except ValueError:
+                errors["base"] = "unlock_check_invalid_code"
+            else:
+                self.hass.config_entries.async_update_entry(
+                    entry, data={**entry.data, CONF_BLE_UNLOCK_CHECK: check}
+                )
+                self.hass.config_entries.async_schedule_reload(entry.entry_id)
+                return self.async_create_entry(title="", data=dict(entry.options))
+        return self.async_show_form(
+            step_id="enter_unlock_check",
+            data_schema=probatio.Schema({
+                probatio.Required(_CHECK_CODE_FIELD): PASSWORD_SELECTOR,
+                probatio.Required(_MEMBER_ID_FIELD, default=1): selector.NumberSelector(
+                    selector.NumberSelectorConfig(
+                        min=1,
+                        max=65534,
+                        step=1,
+                        mode=selector.NumberSelectorMode.BOX,
+                    )
+                ),
+            }),
             errors=errors,
         )
 

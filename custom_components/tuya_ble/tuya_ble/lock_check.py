@@ -61,6 +61,27 @@ def _has_check_layout(payload: bytes) -> bool:
     )
 
 
+def encode_ble_unlock_check(member_id: int, check_code: str) -> str:
+    """Return the cloud-format value for a check code known from elsewhere.
+
+    For accounts whose cloud record has no check, such as a code taken from the
+    owner's own app unlock. The time field is zero, so the result only suits
+    locks that take the timestamped command. Raises ValueError, never
+    containing the code, when a part does not fit the record.
+    """
+    if not 0 < member_id < 0xFFFF:
+        raise ValueError("member id does not fit the unlock check")
+    if not (check_code.isascii() and check_code.isdigit() and len(check_code) == 8):
+        raise ValueError("check code must be 8 digits")
+    return base64.b64encode(
+        member_id.to_bytes(2, "big")
+        + b"\xff\xff"
+        + check_code.encode("ascii")
+        + b"\x01"
+        + bytes(6)
+    ).decode("ascii")
+
+
 def build_stored_check_unlock_command(ble_unlock_check: str) -> bytes:
     """Build a DP 71 unlock command that replays the stored check code and key.
 

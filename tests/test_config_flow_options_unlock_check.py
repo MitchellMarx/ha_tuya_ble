@@ -38,7 +38,10 @@ from custom_components.tuya_ble.const import (
 )
 from custom_components.tuya_ble.diagnostics import async_get_config_entry_diagnostics
 from custom_components.tuya_ble.mobile_snapshot import capture_mobile_snapshot
-from custom_components.tuya_ble.tuya_ble import TuyaBLEDeviceCredentials
+from custom_components.tuya_ble.tuya_ble import (
+    TuyaBLEDeviceCredentials,
+    decode_ble_unlock_check,
+)
 from tests.test_config_flow import FakeLogin, _finish_qr_scan
 from tests.test_config_flow_options_credentials import options_flow
 from tests.test_init import _patch_deps
@@ -582,3 +585,42 @@ async def test_reloaded_lock_and_button_use_refreshed_command(
     assert new_command[2:12] == b"\x00\x03" + b"87654321"
     assert _value(button_device, 71) == new_command
     assert new_lock.unique_id == old_lock.unique_id
+
+
+async def test_typed_unlock_code_is_saved_alone(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A code typed by the user saves a valid check and nothing else."""
+    flow, entry = options_flow(hass)
+    before = dict(entry.data)
+    shown = await flow.async_step_enter_unlock_check()
+    assert shown["type"] == FlowResultType.FORM
+    with patch.object(hass.config_entries, "async_schedule_reload") as reload_entry:
+        result = await flow.async_step_enter_unlock_check({
+            "check_code": " 12345678 ",
+            "member_id": 3.0,
+        })
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    saved = entry.data[CONF_BLE_UNLOCK_CHECK]
+    assert dict(entry.data) == {**before, CONF_BLE_UNLOCK_CHECK: saved}
+    assert decode_ble_unlock_check(saved)[:12] == b"\x00\x03\xff\xff12345678"
+    reload_entry.assert_called_once_with(entry.entry_id)
+    assert "12345678" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("code", "member"),
+    [("1234567", 1), ("123456789", 1), ("1234567a", 1), ("12345678", 0)],
+)
+async def test_bad_typed_unlock_code_changes_nothing(
+    hass: HomeAssistant, code: str, member: int
+) -> None:
+    """A code that cannot be valid is refused and the entry is untouched."""
+    flow, entry = options_flow(hass)
+    before = dict(entry.data)
+    result = await flow.async_step_enter_unlock_check({
+        "check_code": code,
+        "member_id": member,
+    })
+    assert result["errors"] == {"base": "unlock_check_invalid_code"}
+    assert dict(entry.data) == before

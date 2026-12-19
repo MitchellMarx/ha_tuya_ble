@@ -150,6 +150,7 @@ async def test_init_offers_qr_login_and_key_replacement(
         "credentials",
         "connection",
         "refresh_unlock_check",
+        "enter_unlock_check",
     ]
 
 

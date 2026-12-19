@@ -48,6 +48,15 @@ def _isolate_orphaned_cleanups() -> Iterator[None]:
     _orphaned_cleanups.clear()
 
 
+@pytest.fixture(autouse=True)
+def _no_cached_reconfigure_advertisement(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make Reconfigure scan: no Bluetooth manager holds a last advertisement."""
+    monkeypatch.setattr(
+        "custom_components.tuya_ble.config_flow_reconfigure._known_device",
+        lambda _hass, _entry: None,
+    )
+
+
 class FakeBLEManager(AbstractTuyaBLEDeviceManager):
     """Concrete fake of AbstractTuyaBLEDeviceManager."""
 

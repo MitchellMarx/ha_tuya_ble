@@ -32,6 +32,7 @@ from .lock_check import (
     build_stored_check_unlock_command,
     build_timestamped_unlock_command,
     decode_ble_unlock_check,
+    encode_ble_unlock_check,
     is_valid_ble_unlock_check,
 )
 from .manager import (
@@ -87,5 +88,6 @@ __all__ = [
     "build_stored_check_unlock_command",
     "build_timestamped_unlock_command",
     "decode_ble_unlock_check",
+    "encode_ble_unlock_check",
     "is_valid_ble_unlock_check",
 ]

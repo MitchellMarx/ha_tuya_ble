@@ -888,6 +888,7 @@ async def test_options_init(hass: HomeAssistant) -> None:
         "credentials",
         "connection",
         "refresh_unlock_check",
+        "enter_unlock_check",
     ]
 
 
