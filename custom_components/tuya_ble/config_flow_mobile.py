@@ -81,9 +81,11 @@ def needs_mobile_login(
     classic product whose descriptor forces the SecKey login (#257) also
     qualifies: its advertisement cannot announce Security V2, and the mobile
     API returns the matching local_key/sec_key pair the login needs. A product
-    whose descriptor sets ``app_local_key`` qualifies when it never answers.
+    whose descriptor sets ``app_local_key`` qualifies even when the connection
+    failed, because its QR-login key is known not to work.
     """
     if needs_app_local_key(credentials) and error in (
+        "v4_failed_connect",
         "v4_failed_credentials",
         "v4_failed_no_reply",
     ):

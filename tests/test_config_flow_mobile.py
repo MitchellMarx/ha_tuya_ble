@@ -258,7 +258,7 @@ def test_fallback_only_when_needed(
         ("v4_failed_missing_key", False),
         ("v4_failed_credentials", True),
         ("v4_failed_no_reply", True),
-        ("v4_failed_connect", False),
+        ("v4_failed_connect", True),
     ],
 )
 def test_app_local_key_product_offers_mobile_login(error: str, expected: bool) -> None:
